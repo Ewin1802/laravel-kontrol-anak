@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Http\Controllers\Api\Agent;
+
+use App\Http\Controllers\Controller;
+use App\Models\Device;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class DeviceStatusController extends Controller
+{
+    /**
+     * Dipanggil berkala oleh HP anak.
+     * Status: pending | approved | released. (Ditolak/dicabut -> token dihapus -> 401.)
+     */
+    public function status(Request $request): JsonResponse
+    {
+        /** @var Device $device */
+        $device = $request->user();
+        $device->forceFill(['last_seen_at' => now()])->save();
+
+        $payload = [
+            'status' => $device->status,
+            'release_requested' => $device->hasReleaseRequest(),
+        ];
+
+        if ($device->isApproved()) {
+            $child = $device->child;
+            $payload['child'] = [
+                'id' => $child->id,
+                'name' => $child->name,
+                'photo_url' => $child->photo_url,
+                'daily_limit_minutes' => $child->daily_limit_minutes,
+            ];
+        }
+
+        // Sudah dilepas: kabari aplikasi sekali, lalu token perangkat dihapus.
+        if ($device->status === Device::STATUS_RELEASED) {
+            $device->tokens()->delete();
+        }
+
+        return response()->json($payload);
+    }
+
+    /** Laporan rutin dari perangkat yang sudah disetujui. */
+    public function heartbeat(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'battery_level' => ['nullable', 'integer', 'between:0,100'],
+            'fcm_token' => ['nullable', 'string', 'max:4096'],
+            'app_version' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        $request->user()->forceFill(array_filter($data, fn ($v) => $v !== null) + ['last_seen_at' => now()])->save();
+
+        return response()->json(['ok' => true, 'server_time' => now()->toIso8601String()]);
+    }
+
+    /**
+     * Anak meminta keluar dari mode anak.
+     * - Masih "pending" (belum disetujui): langsung dilepas, karena kontrol belum aktif.
+     * - Sudah "approved": menunggu persetujuan kepala keluarga.
+     */
+    public function requestRelease(Request $request): JsonResponse
+    {
+        /** @var Device $device */
+        $device = $request->user();
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:255']]);
+
+        if ($device->isPending()) {
+            $device->update(['status' => Device::STATUS_RELEASED, 'released_at' => now()]);
+            $device->tokens()->delete();
+
+            return response()->json(['status' => Device::STATUS_RELEASED, 'release_requested' => false]);
+        }
+
+        abort_unless($device->isApproved(), 422, 'Perangkat tidak dalam mode anak.');
+
+        $device->update([
+            'release_requested_at' => now(),
+            'release_reason' => $data['reason'] ?? null,
+        ]);
+
+        return response()->json([
+            'status' => $device->status,
+            'release_requested' => true,
+            'message' => 'Permintaan dikirim. Menunggu persetujuan kepala keluarga.',
+        ]);
+    }
+
+    /** Anak membatalkan permintaan keluarnya sendiri. */
+    public function cancelRelease(Request $request): JsonResponse
+    {
+        $device = $request->user();
+        $device->update(['release_requested_at' => null, 'release_reason' => null]);
+
+        return response()->json(['status' => $device->status, 'release_requested' => false]);
+    }
+}

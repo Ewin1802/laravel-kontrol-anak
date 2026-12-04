@@ -1,0 +1,59 @@
+<?php
+
+use App\Http\Controllers\Api\Agent\DeviceStatusController;
+use App\Http\Controllers\Api\Agent\PairController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ChildController;
+use App\Http\Controllers\Api\DeviceController;
+use App\Http\Controllers\Api\FamilyController;
+use App\Http\Controllers\Api\PairingCodeController;
+use Illuminate\Support\Facades\Route;
+
+/*
+| Semua endpoint diawali /api (misalnya https://domain-anda/api/auth/register).
+*/
+
+Route::prefix('v1')->group(function () {
+    // ---------- Publik ----------
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::post('auth/register', [AuthController::class, 'register']);
+        Route::post('auth/login', [AuthController::class, 'login']);
+        Route::post('agent/pair', [PairController::class, 'pair']);
+    });
+
+    // ---------- Aplikasi orang tua ----------
+    Route::middleware(['auth:sanctum', 'parent'])->group(function () {
+        Route::get('auth/me', [AuthController::class, 'me']);
+        Route::post('auth/logout', [AuthController::class, 'logout']);
+        Route::post('auth/photo', [AuthController::class, 'updatePhoto']);
+
+        Route::get('family', [FamilyController::class, 'show']);
+        Route::patch('family', [FamilyController::class, 'update']);
+        Route::post('family/invite-code', [FamilyController::class, 'regenerateInvite']);
+        Route::delete('family/members/{member}', [FamilyController::class, 'removeMember']);
+
+        Route::get('children', [ChildController::class, 'index']);
+        Route::post('children', [ChildController::class, 'store']);
+        Route::get('children/{child}', [ChildController::class, 'show']);
+        // POST (bukan PATCH) agar unggah foto multipart dari Flutter mudah.
+        Route::post('children/{child}', [ChildController::class, 'update']);
+        Route::delete('children/{child}', [ChildController::class, 'destroy']);
+        Route::post('children/{child}/pairing-code', [PairingCodeController::class, 'store']);
+
+        Route::get('devices', [DeviceController::class, 'index']);
+        Route::post('devices/{device}/approve', [DeviceController::class, 'approve']);
+        Route::post('devices/{device}/reject', [DeviceController::class, 'reject']);
+        Route::post('devices/{device}/revoke', [DeviceController::class, 'revoke']);
+        Route::post('devices/{device}/release/approve', [DeviceController::class, 'approveRelease']);
+        Route::post('devices/{device}/release/reject', [DeviceController::class, 'rejectRelease']);
+    });
+
+    // ---------- Aplikasi agen di HP anak ----------
+    Route::middleware(['auth:sanctum', 'device'])->prefix('agent')->group(function () {
+        Route::get('status', [DeviceStatusController::class, 'status']);
+        Route::post('heartbeat', [DeviceStatusController::class, 'heartbeat'])->middleware('device:approved');
+        // Keluar dari mode anak (butuh persetujuan kepala keluarga bila sudah aktif).
+        Route::post('release-request', [DeviceStatusController::class, 'requestRelease']);
+        Route::delete('release-request', [DeviceStatusController::class, 'cancelRelease'])->middleware('device:approved');
+    });
+});

@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Device;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * Perangkat anak dari sisi orang tua.
+ * Semua anggota keluarga bisa melihat; hanya KEPALA KELUARGA yang bisa
+ * menyetujui, menolak, atau mencabut perangkat.
+ */
+class DeviceController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $request->validate([
+            'status' => ['nullable', Rule::in([
+                Device::STATUS_PENDING, Device::STATUS_APPROVED, Device::STATUS_REJECTED,
+                Device::STATUS_REVOKED, Device::STATUS_RELEASED,
+            ])],
+            'release_requested' => ['nullable', 'boolean'],
+        ]);
+
+        $devices = Device::where('family_id', $request->user()->family_id)
+            ->when($request->status, fn ($q, $s) => $q->where('status', $s))
+            ->when($request->boolean('release_requested'), fn ($q) => $q
+                ->where('status', Device::STATUS_APPROVED)
+                ->whereNotNull('release_requested_at'))
+            ->with('child:id,name')
+            ->latest()
+            ->get();
+
+        return response()->json(['devices' => $devices]);
+    }
+
+    public function approve(Request $request, Device $device): JsonResponse
+    {
+        $this->authorizeHead($request, $device);
+        abort_unless($device->isPending(), 422, 'Hanya perangkat berstatus menunggu yang bisa disetujui.');
+
+        $device->update([
+            'status' => Device::STATUS_APPROVED,
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+            'rejected_reason' => null,
+        ]);
+
+        return response()->json(['message' => 'Perangkat disetujui.', 'device' => $device->load('child:id,name')]);
+    }
+
+    public function reject(Request $request, Device $device): JsonResponse
+    {
+        $this->authorizeHead($request, $device);
+        abort_unless($device->isPending(), 422, 'Hanya perangkat berstatus menunggu yang bisa ditolak.');
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:255']]);
+
+        $device->tokens()->delete();
+        $device->update(['status' => Device::STATUS_REJECTED, 'rejected_reason' => $data['reason'] ?? null]);
+
+        return response()->json(['message' => 'Perangkat ditolak.']);
+    }
+
+    /** Cabut perangkat yang sudah disetujui (misalnya HP hilang atau dijual). */
+    public function revoke(Request $request, Device $device): JsonResponse
+    {
+        $this->authorizeHead($request, $device);
+        abort_unless($device->isApproved(), 422, 'Hanya perangkat aktif yang bisa dicabut.');
+
+        $device->tokens()->delete();
+        $device->update(['status' => Device::STATUS_REVOKED]);
+
+        return response()->json(['message' => 'Akses perangkat dicabut.']);
+    }
+
+    /** Setujui permintaan anak untuk keluar dari mode anak di perangkat ini. */
+    public function approveRelease(Request $request, Device $device): JsonResponse
+    {
+        $this->authorizeHead($request, $device);
+        abort_unless($device->hasReleaseRequest(), 422, 'Tidak ada permintaan keluar dari perangkat ini.');
+
+        // Token TIDAK dihapus di sini: HP anak perlu satu kali lagi memanggil
+        // /agent/status untuk mengetahui statusnya "released", lalu token dihapus di sana.
+        $device->update([
+            'status' => Device::STATUS_RELEASED,
+            'released_at' => now(),
+            'released_by' => $request->user()->id,
+            'release_requested_at' => null,
+        ]);
+
+        return response()->json(['message' => 'Perangkat dikeluarkan dari mode anak.']);
+    }
+
+    public function rejectRelease(Request $request, Device $device): JsonResponse
+    {
+        $this->authorizeHead($request, $device);
+        abort_unless($device->hasReleaseRequest(), 422, 'Tidak ada permintaan keluar dari perangkat ini.');
+
+        $device->update(['release_requested_at' => null, 'release_reason' => null]);
+
+        return response()->json(['message' => 'Permintaan keluar ditolak. Perangkat tetap dalam mode anak.']);
+    }
+
+    private function authorizeHead(Request $request, Device $device): void
+    {
+        abort_unless((int) $device->family_id === (int) $request->user()->family_id, 404);
+        abort_unless($request->user()->isHeadOfFamily(), 403, 'Hanya kepala keluarga yang dapat menyetujui perangkat anak.');
+    }
+}
