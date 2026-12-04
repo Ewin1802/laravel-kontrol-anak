@@ -8,20 +8,21 @@ use Illuminate\Support\Str;
 
 /**
  * php artisan db:seed --class=AdminSeeder
- * Isi ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD di .env terlebih dahulu.
+ * Nilai dibaca dari config/safekid.php (ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD di .env),
+ * sehingga tetap bekerja walaupun konfigurasi sudah di-cache.
  */
 class AdminSeeder extends Seeder
 {
     public function run(): void
     {
-        $email = env('ADMIN_EMAIL');
+        $email = config('safekid.admin.email');
         if (! $email) {
-            $this->command->error('ADMIN_EMAIL belum diisi di .env');
+            $this->command->error('ADMIN_EMAIL belum diisi di .env (jalankan php artisan config:cache setelah mengubah .env)');
 
             return;
         }
 
-        $password = env('ADMIN_PASSWORD');
+        $password = config('safekid.admin.password');
         $generated = false;
         if (! $password) {
             $password = Str::password(16);
@@ -31,7 +32,7 @@ class AdminSeeder extends Seeder
         User::updateOrCreate(
             ['email' => strtolower($email)],
             [
-                'name' => env('ADMIN_NAME', 'Administrator'),
+                'name' => config('safekid.admin.name', 'Administrator'),
                 'password' => $password,
                 'role' => User::ROLE_ADMIN,
                 'status' => User::STATUS_ACTIVE,
