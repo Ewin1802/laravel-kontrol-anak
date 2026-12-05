@@ -8,6 +8,7 @@ use App\Models\Child;
 use App\Support\PhotoStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Collection;
 
 class ChildController extends Controller
@@ -88,6 +89,7 @@ class ChildController extends Controller
             'name' => [$req, 'string', 'max:100'],
             'birth_year' => ['nullable', 'integer', 'between:'.($year - 25).','.$year],
             'daily_limit_minutes' => ['sometimes', 'integer', 'between:0,1440'],
+            'time_mode' => ['sometimes', Rule::in(Child::MODES)],
             'photo' => ['nullable', ...PhotoStorage::RULES],
         ], PhotoStorage::MESSAGES);
     }

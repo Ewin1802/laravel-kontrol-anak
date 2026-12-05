@@ -40,6 +40,8 @@ class DeviceStatusController extends Controller
                 // Jatah efektif hari ini (batas + tambahan/reset yang disetujui).
                 'daily_limit_minutes' => $limitToday,
                 'base_limit_minutes' => $child->daily_limit_minutes,
+                // auto | free | locked (diatur orang tua)
+                'time_mode' => $child->time_mode ?? 'auto',
                 'bonus_minutes' => $bonus,
             ];
 

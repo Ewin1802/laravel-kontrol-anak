@@ -11,7 +11,12 @@ class Child extends Model
 {
     protected $table = 'children';
 
-    protected $fillable = ['family_id', 'name', 'birth_year', 'photo_path', 'daily_limit_minutes'];
+    public const MODE_AUTO = 'auto';
+    public const MODE_FREE = 'free';
+    public const MODE_LOCKED = 'locked';
+    public const MODES = [self::MODE_AUTO, self::MODE_FREE, self::MODE_LOCKED];
+
+    protected $fillable = ['family_id', 'name', 'birth_year', 'photo_path', 'daily_limit_minutes', 'time_mode'];
 
     protected $hidden = ['photo_path'];
 

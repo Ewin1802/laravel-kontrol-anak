@@ -15,6 +15,11 @@ return new class extends Migration
             $table->unsignedSmallInteger('birth_year')->nullable();
             $table->string('photo_path')->nullable();
             $table->unsignedSmallInteger('daily_limit_minutes')->default(120);
+            // Mode waktu yang diatur orang tua:
+            // auto   = jatah harian berlaku (bawaan)
+            // free   = waktu bebas, tidak dikunci walaupun jatah habis
+            // locked = HP dikunci sekarang, walaupun jatah masih ada
+            $table->string('time_mode', 10)->default('auto');
             $table->timestamps();
         });
     }
