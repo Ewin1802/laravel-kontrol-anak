@@ -80,7 +80,10 @@ class Child extends Model
      */
     public function maxDeviceUsageOn(string $date): int
     {
+        // Hanya HP anak yang masih aktif. HP yang sudah dilepas (misalnya tablet yang kini
+        // dipakai orang tua) tidak boleh ikut menentukan titik awal tambahan waktu.
         return (int) AppUsage::where('child_id', $this->id)
+            ->whereIn('device_id', $this->devices()->where('status', Device::STATUS_APPROVED)->select('id'))
             ->whereDate('usage_date', $date)
             ->where('counted', true)
             ->selectRaw('device_id, SUM(minutes) as total')

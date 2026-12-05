@@ -69,8 +69,11 @@ class TimeRequestController extends Controller
             'decided_at' => now(),
         ]);
 
+        // Memberi waktu saat HP dikunci = HP dibuka lagi (kembali ke mode Otomatis).
+        $unlocked = $this->unlockIfLocked($timeRequest->child);
+
         return response()->json([
-            'message' => 'Tambahan '.$timeRequest->granted_minutes.' menit disetujui.',
+            'message' => 'Tambahan '.$timeRequest->granted_minutes.' menit disetujui.'.($unlocked ? ' Mode Kunci dimatikan.' : ''),
             'limit_today_minutes' => $timeRequest->child->effectiveLimitOn($timeRequest->request_date->toDateString()),
         ]);
     }
@@ -131,11 +134,12 @@ class TimeRequestController extends Controller
             ->update(['status' => TimeRequest::STATUS_CANCELLED]);
 
         $limit = $child->effectiveLimitOn($date);
+        $unlocked = $this->unlockIfLocked($child);
 
         return response()->json([
-            'message' => $isReset
+            'message' => ($isReset
                 ? "Waktu {$child->name} direset. Jatah {$minutes} menit dihitung mulai sekarang."
-                : "{$child->name} mendapat tambahan {$minutes} menit.",
+                : "{$child->name} mendapat tambahan {$minutes} menit.").($unlocked ? ' Mode Kunci dimatikan.' : ''),
             'used_minutes' => $floor,
             'limit_today_minutes' => $limit,
             'remaining_minutes' => max(0, $limit - $floor),
@@ -145,5 +149,16 @@ class TimeRequestController extends Controller
     private function authorizeFamily(Request $request, TimeRequest $timeRequest): void
     {
         abort_unless((int) $timeRequest->family_id === (int) $request->user()->family_id, 404);
+    }
+
+    /** Mode Kunci menimpa jatah, jadi saat orang tua memberi waktu, kunci dilepas ke mode Otomatis. */
+    private function unlockIfLocked(Child $child): bool
+    {
+        if ($child->time_mode !== Child::MODE_LOCKED) {
+            return false;
+        }
+        $child->update(['time_mode' => Child::MODE_AUTO]);
+
+        return true;
     }
 }

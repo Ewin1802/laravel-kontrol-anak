@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AppUsage;
 use App\Models\Child;
+use App\Models\Device;
 use App\Support\PhotoStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -115,13 +116,21 @@ class ChildController extends Controller
             ->get();
 
         foreach ($children as $child) {
-            $rows = $usages->where('child_id', $child->id);
+            // Hanya perangkat yang masih aktif. Pemakaian HP yang sudah dilepas tetap tersimpan,
+            // tetapi tidak dihitung ke jatah hari ini.
+            $activeIds = $child->devices->where('status', Device::STATUS_APPROVED)->pluck('id')->all();
+            $rows = $usages->where('child_id', $child->id)->whereIn('device_id', $activeIds);
 
             $limitToday = $child->effectiveLimitOn($date);
             $child->setAttribute('usage_date', $date);
             $child->setAttribute('bonus_today_minutes', max(0, $limitToday - $child->daily_limit_minutes));
             $child->setAttribute('limit_today_minutes', $limitToday);
-            $child->setAttribute('usage_today_minutes', (int) $rows->where('counted', true)->sum('minutes'));
+            // Jatah berlaku per HP, jadi "terpakai" = HP anak yang paling banyak dipakai
+            // (sama dengan yang dipakai untuk mengunci), bukan jumlah semua HP.
+            $child->setAttribute('usage_today_minutes', (int) $rows->where('counted', true)
+                ->groupBy('device_id')
+                ->map(fn ($g) => $g->sum('minutes'))
+                ->max());
             $child->setAttribute('top_apps', $rows
                 ->groupBy('package_name')
                 ->map(fn ($g) => [
