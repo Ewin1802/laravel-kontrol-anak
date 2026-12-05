@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppUsage;
 use App\Models\Child;
 use App\Support\PhotoStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class ChildController extends Controller
 {
@@ -16,6 +18,8 @@ class ChildController extends Controller
             ->with(['devices' => fn ($q) => $q->orderBy('name')])
             ->orderBy('name')
             ->get();
+
+        $this->attachUsage($children, $this->usageDate($request));
 
         return response()->json(['children' => $children]);
     }
@@ -38,8 +42,10 @@ class ChildController extends Controller
     public function show(Request $request, Child $child): JsonResponse
     {
         $this->ensureSameFamily($request, $child);
+        $child->load('devices');
+        $this->attachUsage(collect([$child]), $this->usageDate($request));
 
-        return response()->json(['child' => $child->load('devices')]);
+        return response()->json(['child' => $child]);
     }
 
     public function update(Request $request, Child $child): JsonResponse
@@ -84,6 +90,52 @@ class ChildController extends Controller
             'daily_limit_minutes' => ['sometimes', 'integer', 'between:0,1440'],
             'photo' => ['nullable', ...PhotoStorage::RULES],
         ], PhotoStorage::MESSAGES);
+    }
+
+    /** Tanggal "hari ini" menurut HP orang tua (?date=YYYY-MM-DD), bawaan: tanggal server. */
+    private function usageDate(Request $request): string
+    {
+        $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
+
+        return $request->query('date', now()->toDateString());
+    }
+
+    /**
+     * Tambahkan pemakaian hari itu:
+     * - child.usage_today_minutes : total yang memotong jatah (counted)
+     * - child.top_apps            : 5 aplikasi terlama (semua perangkat anak itu)
+     * - device.usage_today_minutes: total counted per perangkat
+     */
+    private function attachUsage(Collection $children, string $date): void
+    {
+        $usages = AppUsage::whereIn('child_id', $children->pluck('id'))
+            ->whereDate('usage_date', $date)
+            ->get();
+
+        foreach ($children as $child) {
+            $rows = $usages->where('child_id', $child->id);
+
+            $child->setAttribute('usage_date', $date);
+            $child->setAttribute('usage_today_minutes', (int) $rows->where('counted', true)->sum('minutes'));
+            $child->setAttribute('top_apps', $rows
+                ->groupBy('package_name')
+                ->map(fn ($g) => [
+                    'package' => $g->first()->package_name,
+                    'name' => $g->first()->app_name ?? $g->first()->package_name,
+                    'minutes' => (int) $g->sum('minutes'),
+                    'counted' => (bool) $g->first()->counted,
+                ])
+                ->sortByDesc('minutes')
+                ->take(5)
+                ->values());
+
+            foreach ($child->devices as $device) {
+                $device->setAttribute('usage_today_minutes', (int) $rows
+                    ->where('device_id', $device->id)
+                    ->where('counted', true)
+                    ->sum('minutes'));
+            }
+        }
     }
 
     private function ensureSameFamily(Request $request, Child $child): void

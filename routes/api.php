@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Agent\DeviceStatusController;
 use App\Http\Controllers\Api\Agent\PairController;
+use App\Http\Controllers\Api\Agent\UsageController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ChildController;
 use App\Http\Controllers\Api\DeviceController;
@@ -52,6 +53,8 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', 'device'])->prefix('agent')->group(function () {
         Route::get('status', [DeviceStatusController::class, 'status']);
         Route::post('heartbeat', [DeviceStatusController::class, 'heartbeat'])->middleware('device:approved');
+        // Laporan pemakaian aplikasi hari ini (dikirim agen tiap beberapa menit).
+        Route::post('usage', [UsageController::class, 'store'])->middleware('device:approved');
         // Keluar dari mode anak (butuh persetujuan kepala keluarga bila sudah aktif).
         Route::post('release-request', [DeviceStatusController::class, 'requestRelease']);
         Route::delete('release-request', [DeviceStatusController::class, 'cancelRelease'])->middleware('device:approved');
