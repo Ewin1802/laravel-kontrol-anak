@@ -104,6 +104,46 @@ class DeviceController extends Controller
         return response()->json(['message' => 'Permintaan keluar ditolak. Perangkat tetap dalam mode anak.']);
     }
 
+    /**
+     * "Dipakai orang tua" untuk satu HP: HP itu tidak dikunci dan pemakaiannya tidak
+     * memotong jatah anak. HP anak yang lain tetap mengikuti mode anak.
+     * action=start dengan minutes 30/60/120 (atau kosong = sampai dimatikan); action=stop.
+     * Boleh dilakukan semua orang tua dalam keluarga.
+     */
+    public function parentUse(Request $request, Device $device): JsonResponse
+    {
+        abort_unless((int) $device->family_id === (int) $request->user()->family_id, 404);
+        abort_unless($device->isApproved(), 422, 'HP ini belum aktif sebagai HP anak.');
+
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['start', 'stop'])],
+            'minutes' => ['nullable', 'integer', Rule::in([30, 60, 120])],
+        ]);
+
+        if ($data['action'] === 'stop') {
+            $device->update(['parent_use_started_at' => null, 'parent_use_until' => null, 'parent_use_by' => null]);
+
+            return response()->json([
+                'message' => "{$device->name} kembali mengikuti aturan anak.",
+                'device' => $device->fresh(),
+            ]);
+        }
+
+        $minutes = $data['minutes'] ?? null;
+        $device->update([
+            'parent_use_started_at' => now(),
+            'parent_use_until' => $minutes ? now()->addMinutes($minutes) : null,
+            'parent_use_by' => $request->user()->id,
+        ]);
+
+        return response()->json([
+            'message' => $minutes
+                ? "{$device->name} dipakai orang tua selama {$minutes} menit."
+                : "{$device->name} dipakai orang tua sampai dimatikan.",
+            'device' => $device->fresh(),
+        ]);
+    }
+
     private function authorizeHead(Request $request, Device $device): void
     {
         abort_unless((int) $device->family_id === (int) $request->user()->family_id, 404);

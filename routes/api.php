@@ -47,6 +47,7 @@ Route::prefix('v1')->group(function () {
         Route::post('devices/{device}/approve', [DeviceController::class, 'approve']);
         Route::post('devices/{device}/reject', [DeviceController::class, 'reject']);
         Route::post('devices/{device}/revoke', [DeviceController::class, 'revoke']);
+        Route::post('devices/{device}/parent-use', [DeviceController::class, 'parentUse']);
         Route::post('devices/{device}/release/approve', [DeviceController::class, 'approveRelease']);
         Route::post('devices/{device}/release/reject', [DeviceController::class, 'rejectRelease']);
 

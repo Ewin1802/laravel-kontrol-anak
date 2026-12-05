@@ -26,7 +26,10 @@ class Device extends Authenticatable
         'os_version', 'app_version', 'status', 'approved_by', 'approved_at',
         'rejected_reason', 'fcm_token', 'battery_level', 'last_seen_at',
         'release_requested_at', 'release_reason', 'released_at', 'released_by',
+        'parent_use_started_at', 'parent_use_until', 'parent_use_by',
     ];
+
+    protected $appends = ['parent_use_active'];
 
     protected $hidden = ['fcm_token', 'android_id'];
 
@@ -37,6 +40,8 @@ class Device extends Authenticatable
             'last_seen_at' => 'datetime',
             'release_requested_at' => 'datetime',
             'released_at' => 'datetime',
+            'parent_use_started_at' => 'datetime',
+            'parent_use_until' => 'datetime',
             'battery_level' => 'integer',
         ];
     }
@@ -64,6 +69,30 @@ class Device extends Authenticatable
     public function isPending(): bool
     {
         return $this->status === self::STATUS_PENDING;
+    }
+
+    /** HP sedang dipakai orang tua (belum dimatikan dan belum lewat batas waktunya). */
+    public function isParentUseActive(): bool
+    {
+        return $this->parent_use_started_at !== null
+            && ($this->parent_use_until === null || $this->parent_use_until->isFuture());
+    }
+
+    public function getParentUseActiveAttribute(): bool
+    {
+        return $this->isParentUseActive();
+    }
+
+    /** Dikirim ke agen HP anak. until_ms = 0 berarti sampai dimatikan. */
+    public function parentUseForAgent(): array
+    {
+        $active = $this->isParentUseActive();
+
+        return [
+            'active' => $active,
+            'until' => $active ? $this->parent_use_until?->toIso8601String() : null,
+            'until_ms' => $active && $this->parent_use_until ? $this->parent_use_until->getTimestampMs() : 0,
+        ];
     }
 
     public function hasReleaseRequest(): bool

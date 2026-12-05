@@ -75,21 +75,18 @@ class Child extends Model
     }
 
     /**
-     * Pemakaian terbesar di antara perangkat anak hari itu (menit yang memotong jatah),
-     * dari laporan terakhir tiap perangkat.
+     * Jatah digabung untuk semua HP anak: total menit yang memotong jatah dari semua
+     * perangkat yang masih aktif (HP yang sudah dilepas tidak dihitung).
+     * Waktu "Dipakai orang tua" tersimpan terpisah (parent_minutes), jadi tidak ikut.
      */
-    public function maxDeviceUsageOn(string $date): int
+    public function totalUsageOn(string $date, ?int $exceptDeviceId = null): int
     {
-        // Hanya HP anak yang masih aktif. HP yang sudah dilepas (misalnya tablet yang kini
-        // dipakai orang tua) tidak boleh ikut menentukan titik awal tambahan waktu.
         return (int) AppUsage::where('child_id', $this->id)
             ->whereIn('device_id', $this->devices()->where('status', Device::STATUS_APPROVED)->select('id'))
+            ->when($exceptDeviceId, fn ($q) => $q->where('device_id', '!=', $exceptDeviceId))
             ->whereDate('usage_date', $date)
             ->where('counted', true)
-            ->selectRaw('device_id, SUM(minutes) as total')
-            ->groupBy('device_id')
-            ->get()
-            ->max('total');
+            ->sum('minutes');
     }
 
     public function getPhotoUrlAttribute(): ?string

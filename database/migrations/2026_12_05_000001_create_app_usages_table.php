@@ -20,7 +20,10 @@ return new class extends Migration
             $table->date('usage_date');
             $table->string('package_name', 150);
             $table->string('app_name', 100)->nullable();
+            // Menit yang dipakai anak (memotong jatah bila counted).
             $table->unsignedSmallInteger('minutes')->default(0);
+            // Menit saat HP "Dipakai orang tua" (tidak memotong jatah).
+            $table->unsignedSmallInteger('parent_minutes')->default(0);
             // false = aplikasi yang selalu boleh (WhatsApp, telepon), tidak memotong jatah.
             $table->boolean('counted')->default(true);
             $table->timestamps();

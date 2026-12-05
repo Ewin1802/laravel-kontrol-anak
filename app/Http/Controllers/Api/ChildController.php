@@ -125,12 +125,8 @@ class ChildController extends Controller
             $child->setAttribute('usage_date', $date);
             $child->setAttribute('bonus_today_minutes', max(0, $limitToday - $child->daily_limit_minutes));
             $child->setAttribute('limit_today_minutes', $limitToday);
-            // Jatah berlaku per HP, jadi "terpakai" = HP anak yang paling banyak dipakai
-            // (sama dengan yang dipakai untuk mengunci), bukan jumlah semua HP.
-            $child->setAttribute('usage_today_minutes', (int) $rows->where('counted', true)
-                ->groupBy('device_id')
-                ->map(fn ($g) => $g->sum('minutes'))
-                ->max());
+            // Jatah digabung: "terpakai" = jumlah semua HP anak yang aktif.
+            $child->setAttribute('usage_today_minutes', (int) $rows->where('counted', true)->sum('minutes'));
             $child->setAttribute('top_apps', $rows
                 ->groupBy('package_name')
                 ->map(fn ($g) => [
@@ -148,6 +144,10 @@ class ChildController extends Controller
                     ->where('device_id', $device->id)
                     ->where('counted', true)
                     ->sum('minutes'));
+                // Menit saat HP ini dipakai orang tua (tidak memotong jatah).
+                $device->setAttribute('parent_today_minutes', (int) $usages
+                    ->where('device_id', $device->id)
+                    ->sum('parent_minutes'));
             }
         }
     }

@@ -35,6 +35,12 @@ return new class extends Migration
             $table->timestamp('released_at')->nullable();
             $table->foreignId('released_by')->nullable()->constrained('users')->nullOnDelete();
 
+            // "Dipakai orang tua": HP ini tidak dikunci dan pemakaiannya tidak memotong jatah anak.
+            // started_at terisi = aktif; until kosong = sampai dimatikan.
+            $table->timestamp('parent_use_started_at')->nullable();
+            $table->timestamp('parent_use_until')->nullable();
+            $table->foreignId('parent_use_by')->nullable()->constrained('users')->nullOnDelete();
+
             $table->text('fcm_token')->nullable();
             $table->unsignedTinyInteger('battery_level')->nullable();
             $table->timestamp('last_seen_at')->nullable();

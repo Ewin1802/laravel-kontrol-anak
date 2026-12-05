@@ -25,6 +25,7 @@ class UsageController extends Controller
             'apps.*.name' => ['nullable', 'string', 'max:100'],
             'apps.*.minutes' => ['required', 'integer', 'between:0,1440'],
             'apps.*.counted' => ['sometimes', 'boolean'],
+            'apps.*.parent_minutes' => ['sometimes', 'integer', 'between:0,1440'],
         ]);
 
         /** @var Device $device */
@@ -32,7 +33,7 @@ class UsageController extends Controller
         $now = now();
 
         $rows = collect($data['apps'])
-            ->filter(fn ($a) => $a['minutes'] > 0)
+            ->filter(fn ($a) => $a['minutes'] > 0 || ($a['parent_minutes'] ?? 0) > 0)
             ->map(fn ($a) => [
                 'device_id' => $device->id,
                 'child_id' => $device->child_id,
@@ -40,6 +41,7 @@ class UsageController extends Controller
                 'package_name' => $a['package'],
                 'app_name' => isset($a['name']) ? mb_substr($a['name'], 0, 100) : null,
                 'minutes' => $a['minutes'],
+                'parent_minutes' => $a['parent_minutes'] ?? 0,
                 'counted' => $a['counted'] ?? true,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -52,7 +54,7 @@ class UsageController extends Controller
                 AppUsage::upsert(
                     $rows,
                     ['device_id', 'usage_date', 'package_name'],
-                    ['app_name', 'minutes', 'counted', 'updated_at']
+                    ['app_name', 'minutes', 'parent_minutes', 'counted', 'updated_at']
                 );
             }
         });
@@ -67,6 +69,9 @@ class UsageController extends Controller
             // Jatah efektif hari itu (batas + tambahan waktu yang disetujui).
             'daily_limit_minutes' => $device->child->effectiveLimitOn($data['date']),
             'time_mode' => $device->child->time_mode ?? 'auto',
+            // Jatah digabung: menit dari HP anak lain, ditambah pemakaian HP ini sendiri oleh agen.
+            'others_minutes' => $device->child->totalUsageOn($data['date'], $device->id),
+            'parent_use' => $device->parentUseForAgent(),
         ]);
     }
 }

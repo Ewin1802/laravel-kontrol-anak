@@ -43,7 +43,10 @@ class DeviceStatusController extends Controller
                 // auto | free | locked (diatur orang tua)
                 'time_mode' => $child->time_mode ?? 'auto',
                 'bonus_minutes' => $bonus,
+                // Jatah digabung: menit dari HP anak yang lain hari ini.
+                'others_minutes' => $child->totalUsageOn($date, $device->id),
             ];
+            $payload['parent_use'] = $device->parentUseForAgent();
 
             // Permintaan tambahan waktu terakhir hari ini (untuk ditampilkan di HP anak).
             $latest = TimeRequest::where('child_id', $child->id)

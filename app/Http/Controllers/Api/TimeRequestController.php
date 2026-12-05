@@ -59,7 +59,7 @@ class TimeRequestController extends Controller
         $date = $timeRequest->request_date->toDateString();
 
         // Tambahan berlaku mulai dari pemakaian saat ini (bukan dari batas awal).
-        $floor = max((int) $timeRequest->used_minutes, $timeRequest->child->maxDeviceUsageOn($date));
+        $floor = max((int) $timeRequest->used_minutes, $timeRequest->child->totalUsageOn($date));
 
         $timeRequest->update([
             'status' => TimeRequest::STATUS_APPROVED,
@@ -107,7 +107,7 @@ class TimeRequestController extends Controller
             'date' => ['nullable', 'date_format:Y-m-d'],
         ]);
         $date = $data['date'] ?? now()->toDateString();
-        $floor = min(1440, $child->maxDeviceUsageOn($date));
+        $floor = min(1440, $child->totalUsageOn($date));
         $isReset = $data['action'] === 'reset';
         $minutes = $isReset ? $child->daily_limit_minutes : (int) $data['minutes'];
 
