@@ -19,6 +19,7 @@ class TimeRequestController extends Controller
             'minutes' => ['required', 'integer', Rule::in(TimeRequest::ALLOWED_MINUTES)],
             'reason' => ['nullable', 'string', 'max:255'],
             'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:-1 day', 'before_or_equal:+1 day'],
+            'used_minutes' => ['nullable', 'integer', 'between:0,1440'],
         ], [
             'minutes.in' => 'Pilih 15, 30, atau 60 menit.',
         ]);
@@ -26,7 +27,9 @@ class TimeRequestController extends Controller
         /** @var Device $device */
         $device = $request->user();
 
-        $today = TimeRequest::where('child_id', $device->child_id)->whereDate('request_date', $data['date']);
+        $today = TimeRequest::where('child_id', $device->child_id)
+            ->where('kind', TimeRequest::KIND_REQUEST)
+            ->whereDate('request_date', $data['date']);
 
         if ((clone $today)->where('status', TimeRequest::STATUS_PENDING)->exists()) {
             throw ValidationException::withMessages([
@@ -45,9 +48,11 @@ class TimeRequestController extends Controller
             'family_id' => $device->family_id,
             'child_id' => $device->child_id,
             'device_id' => $device->id,
+            'kind' => TimeRequest::KIND_REQUEST,
             'request_date' => $data['date'],
             'minutes' => $data['minutes'],
             'reason' => $data['reason'] ?? null,
+            'used_minutes' => $data['used_minutes'] ?? null,
             'status' => TimeRequest::STATUS_PENDING,
         ]);
 

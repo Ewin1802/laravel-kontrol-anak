@@ -54,6 +54,8 @@ Route::prefix('v1')->group(function () {
         Route::get('time-requests', [TimeRequestController::class, 'index']);
         Route::post('time-requests/{timeRequest}/approve', [TimeRequestController::class, 'approve']);
         Route::post('time-requests/{timeRequest}/reject', [TimeRequestController::class, 'reject']);
+        // Orang tua langsung menambah waktu atau mereset hitungan hari ini.
+        Route::post('children/{child}/time', [TimeRequestController::class, 'adjust']);
     });
 
     // ---------- Aplikasi agen di HP anak ----------

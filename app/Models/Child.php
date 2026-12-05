@@ -40,19 +40,48 @@ class Child extends Model
         return $this->hasMany(TimeRequest::class);
     }
 
-    /** Menit tambahan yang sudah disetujui untuk tanggal tertentu (Y-m-d). */
-    public function bonusMinutesOn(string $date): int
-    {
-        return (int) $this->timeRequests()
-            ->whereDate('request_date', $date)
-            ->where('status', TimeRequest::STATUS_APPROVED)
-            ->sum('granted_minutes');
-    }
-
-    /** Jatah hari itu = batas harian + tambahan yang disetujui (maks. 24 jam). */
+    /**
+     * Jatah hari itu (menit), dihitung berurutan dari penyesuaian yang disetujui:
+     *   jatah = max(jatah, pemakaian saat disetujui) + menit yang diberikan.
+     * Jadi tambahan waktu selalu berlaku mulai dari pemakaian saat itu.
+     */
     public function effectiveLimitOn(string $date): int
     {
-        return min(1440, $this->daily_limit_minutes + $this->bonusMinutesOn($date));
+        $limit = $this->daily_limit_minutes;
+
+        $adjustments = $this->timeRequests()
+            ->whereDate('request_date', $date)
+            ->where('status', TimeRequest::STATUS_APPROVED)
+            ->orderBy('decided_at')
+            ->orderBy('id')
+            ->get(['floor_minutes', 'granted_minutes']);
+
+        foreach ($adjustments as $a) {
+            $limit = max($limit, $a->floor_minutes) + $a->granted_minutes;
+        }
+
+        return min(1440, $limit);
+    }
+
+    /** Selisih jatah hari itu dengan batas harian (untuk ditampilkan sebagai "tambahan"). */
+    public function bonusMinutesOn(string $date): int
+    {
+        return max(0, $this->effectiveLimitOn($date) - $this->daily_limit_minutes);
+    }
+
+    /**
+     * Pemakaian terbesar di antara perangkat anak hari itu (menit yang memotong jatah),
+     * dari laporan terakhir tiap perangkat.
+     */
+    public function maxDeviceUsageOn(string $date): int
+    {
+        return (int) AppUsage::where('child_id', $this->id)
+            ->whereDate('usage_date', $date)
+            ->where('counted', true)
+            ->selectRaw('device_id, SUM(minutes) as total')
+            ->groupBy('device_id')
+            ->get()
+            ->max('total');
     }
 
     public function getPhotoUrlAttribute(): ?string

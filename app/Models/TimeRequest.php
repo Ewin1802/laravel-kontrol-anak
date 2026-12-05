@@ -12,6 +12,13 @@ class TimeRequest extends Model
     public const STATUS_REJECTED = 'rejected';
     public const STATUS_CANCELLED = 'cancelled';
 
+    /** Anak meminta. */
+    public const KIND_REQUEST = 'request';
+    /** Orang tua langsung menambah waktu. */
+    public const KIND_GRANT = 'grant';
+    /** Orang tua mereset hitungan hari ini. */
+    public const KIND_RESET = 'reset';
+
     /** Pilihan menit yang boleh diminta anak. */
     public const ALLOWED_MINUTES = [15, 30, 60];
 
@@ -19,8 +26,8 @@ class TimeRequest extends Model
     public const MAX_PER_DAY = 3;
 
     protected $fillable = [
-        'family_id', 'child_id', 'device_id', 'request_date', 'minutes', 'reason',
-        'status', 'granted_minutes', 'decided_by', 'decided_at',
+        'family_id', 'child_id', 'device_id', 'kind', 'request_date', 'minutes', 'reason', 'used_minutes',
+        'status', 'granted_minutes', 'floor_minutes', 'decided_by', 'decided_at',
     ];
 
     protected function casts(): array
@@ -29,6 +36,8 @@ class TimeRequest extends Model
             'request_date' => 'date:Y-m-d',
             'minutes' => 'integer',
             'granted_minutes' => 'integer',
+            'used_minutes' => 'integer',
+            'floor_minutes' => 'integer',
             'decided_at' => 'datetime',
         ];
     }

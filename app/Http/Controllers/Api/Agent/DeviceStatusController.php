@@ -31,25 +31,28 @@ class DeviceStatusController extends Controller
 
         if ($device->isApproved()) {
             $child = $device->child;
-            $bonus = $child->bonusMinutesOn($date);
+            $limitToday = $child->effectiveLimitOn($date);
+            $bonus = max(0, $limitToday - $child->daily_limit_minutes);
             $payload['child'] = [
                 'id' => $child->id,
                 'name' => $child->name,
                 'photo_url' => $child->photo_url,
-                // Jatah efektif hari ini (batas + tambahan yang disetujui).
-                'daily_limit_minutes' => min(1440, $child->daily_limit_minutes + $bonus),
+                // Jatah efektif hari ini (batas + tambahan/reset yang disetujui).
+                'daily_limit_minutes' => $limitToday,
                 'base_limit_minutes' => $child->daily_limit_minutes,
                 'bonus_minutes' => $bonus,
             ];
 
             // Permintaan tambahan waktu terakhir hari ini (untuk ditampilkan di HP anak).
             $latest = TimeRequest::where('child_id', $child->id)
+                ->where('kind', TimeRequest::KIND_REQUEST)
                 ->whereDate('request_date', $date)
                 ->where('status', '!=', TimeRequest::STATUS_CANCELLED)
                 ->latest('id')
                 ->first();
             $payload['time_request'] = $latest?->toAgentArray();
             $payload['time_requests_left'] = max(0, TimeRequest::MAX_PER_DAY - TimeRequest::where('child_id', $child->id)
+                ->where('kind', TimeRequest::KIND_REQUEST)
                 ->whereDate('request_date', $date)
                 ->where('status', '!=', TimeRequest::STATUS_CANCELLED)
                 ->count());
