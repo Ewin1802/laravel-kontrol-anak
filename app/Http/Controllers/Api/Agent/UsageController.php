@@ -64,7 +64,8 @@ class UsageController extends Controller
 
         return response()->json([
             'ok' => true,
-            'daily_limit_minutes' => $device->child->daily_limit_minutes,
+            // Jatah efektif hari itu (batas + tambahan waktu yang disetujui).
+            'daily_limit_minutes' => $device->child->effectiveLimitOn($data['date']),
         ]);
     }
 }

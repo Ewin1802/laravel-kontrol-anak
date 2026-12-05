@@ -2,12 +2,14 @@
 
 use App\Http\Controllers\Api\Agent\DeviceStatusController;
 use App\Http\Controllers\Api\Agent\PairController;
+use App\Http\Controllers\Api\Agent\TimeRequestController as AgentTimeRequestController;
 use App\Http\Controllers\Api\Agent\UsageController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ChildController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\FamilyController;
 use App\Http\Controllers\Api\PairingCodeController;
+use App\Http\Controllers\Api\TimeRequestController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -47,6 +49,11 @@ Route::prefix('v1')->group(function () {
         Route::post('devices/{device}/revoke', [DeviceController::class, 'revoke']);
         Route::post('devices/{device}/release/approve', [DeviceController::class, 'approveRelease']);
         Route::post('devices/{device}/release/reject', [DeviceController::class, 'rejectRelease']);
+
+        // Permintaan tambahan waktu dari anak (semua orang tua di keluarga boleh menjawab).
+        Route::get('time-requests', [TimeRequestController::class, 'index']);
+        Route::post('time-requests/{timeRequest}/approve', [TimeRequestController::class, 'approve']);
+        Route::post('time-requests/{timeRequest}/reject', [TimeRequestController::class, 'reject']);
     });
 
     // ---------- Aplikasi agen di HP anak ----------
@@ -55,6 +62,9 @@ Route::prefix('v1')->group(function () {
         Route::post('heartbeat', [DeviceStatusController::class, 'heartbeat'])->middleware('device:approved');
         // Laporan pemakaian aplikasi hari ini (dikirim agen tiap beberapa menit).
         Route::post('usage', [UsageController::class, 'store'])->middleware('device:approved');
+        // Minta tambahan waktu / batalkan permintaan yang belum dijawab.
+        Route::post('time-requests', [AgentTimeRequestController::class, 'store'])->middleware('device:approved');
+        Route::delete('time-requests/{timeRequest}', [AgentTimeRequestController::class, 'cancel'])->middleware('device:approved');
         // Keluar dari mode anak (butuh persetujuan kepala keluarga bila sudah aktif).
         Route::post('release-request', [DeviceStatusController::class, 'requestRelease']);
         Route::delete('release-request', [DeviceStatusController::class, 'cancelRelease'])->middleware('device:approved');

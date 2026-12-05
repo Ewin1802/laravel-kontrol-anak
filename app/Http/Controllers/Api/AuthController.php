@@ -107,6 +107,11 @@ class AuthController extends Controller
             'pending_devices_count' => $isHead
                 ? Device::where('family_id', $user->family_id)->where('status', Device::STATUS_PENDING)->count()
                 : 0,
+            // Permintaan tambahan waktu: semua orang tua di keluarga boleh menjawab.
+            'pending_time_requests_count' => $user->family_id
+                ? \App\Models\TimeRequest::where('family_id', $user->family_id)
+                    ->where('status', \App\Models\TimeRequest::STATUS_PENDING)->count()
+                : 0,
             // Permintaan anak untuk keluar dari mode anak.
             'pending_release_count' => $isHead
                 ? Device::where('family_id', $user->family_id)

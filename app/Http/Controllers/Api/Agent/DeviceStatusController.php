@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Agent;
 
 use App\Http\Controllers\Controller;
 use App\Models\Device;
+use App\Models\TimeRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -19,6 +20,10 @@ class DeviceStatusController extends Controller
         $device = $request->user();
         $device->forceFill(['last_seen_at' => now()])->save();
 
+        // Tanggal menurut jam HP anak (?date=YYYY-MM-DD), untuk jatah dan bonus hari itu.
+        $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
+        $date = $request->query('date', now()->toDateString());
+
         $payload = [
             'status' => $device->status,
             'release_requested' => $device->hasReleaseRequest(),
@@ -26,12 +31,28 @@ class DeviceStatusController extends Controller
 
         if ($device->isApproved()) {
             $child = $device->child;
+            $bonus = $child->bonusMinutesOn($date);
             $payload['child'] = [
                 'id' => $child->id,
                 'name' => $child->name,
                 'photo_url' => $child->photo_url,
-                'daily_limit_minutes' => $child->daily_limit_minutes,
+                // Jatah efektif hari ini (batas + tambahan yang disetujui).
+                'daily_limit_minutes' => min(1440, $child->daily_limit_minutes + $bonus),
+                'base_limit_minutes' => $child->daily_limit_minutes,
+                'bonus_minutes' => $bonus,
             ];
+
+            // Permintaan tambahan waktu terakhir hari ini (untuk ditampilkan di HP anak).
+            $latest = TimeRequest::where('child_id', $child->id)
+                ->whereDate('request_date', $date)
+                ->where('status', '!=', TimeRequest::STATUS_CANCELLED)
+                ->latest('id')
+                ->first();
+            $payload['time_request'] = $latest?->toAgentArray();
+            $payload['time_requests_left'] = max(0, TimeRequest::MAX_PER_DAY - TimeRequest::where('child_id', $child->id)
+                ->whereDate('request_date', $date)
+                ->where('status', '!=', TimeRequest::STATUS_CANCELLED)
+                ->count());
         }
 
         // Sudah dilepas: kabari aplikasi sekali, lalu token perangkat dihapus.

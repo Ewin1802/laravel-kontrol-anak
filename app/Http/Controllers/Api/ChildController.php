@@ -115,7 +115,10 @@ class ChildController extends Controller
         foreach ($children as $child) {
             $rows = $usages->where('child_id', $child->id);
 
+            $bonus = $child->bonusMinutesOn($date);
             $child->setAttribute('usage_date', $date);
+            $child->setAttribute('bonus_today_minutes', $bonus);
+            $child->setAttribute('limit_today_minutes', min(1440, $child->daily_limit_minutes + $bonus));
             $child->setAttribute('usage_today_minutes', (int) $rows->where('counted', true)->sum('minutes'));
             $child->setAttribute('top_apps', $rows
                 ->groupBy('package_name')
