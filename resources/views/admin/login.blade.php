@@ -3,19 +3,19 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Masuk admin · {{ config('app.name') }}</title>
+    <title>Masuk admin · SafeKid</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
+    <meta name="theme-color" content="#062A20">
+    <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v=3">
 </head>
 <body>
 <div class="login-wrap">
     <form method="POST" action="{{ url('admin/login') }}" class="card login-card">
         @csrf
-        <div class="brand" style="padding:0">
-            <span class="brand-mark" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-            </span>
-            {{ config('app.name') }}
+        <div class="login-brand">
+            <img class="emblem" src="{{ asset('images/emblem.png') }}" alt="">
+            <img class="wordmark" src="{{ asset('images/wordmark.png') }}" alt="SafeKid Parental Control">
         </div>
         <div>
             <h1>Masuk admin</h1>

@@ -120,6 +120,13 @@ class DeviceController extends Controller
             'minutes' => ['nullable', 'integer', Rule::in([30, 60, 120])],
         ]);
 
+        if ($data['action'] === 'start' && ! $request->user()->family?->isPremium()) {
+            return response()->json([
+                'message' => '"Dipakai orang tua" adalah fitur SafeKid Premium. Berlangganan untuk memakainya.',
+                'code' => 'premium_required',
+            ], 402);
+        }
+
         if ($data['action'] === 'stop') {
             $device->update(['parent_use_started_at' => null, 'parent_use_until' => null, 'parent_use_by' => null]);
 

@@ -15,6 +15,11 @@ return new class extends Migration
             $table->foreignId('head_user_id')->nullable()->constrained('users')->nullOnDelete();
             // Kode untuk mengundang orang tua kedua (misalnya pasangan) ke keluarga ini.
             $table->string('invite_code', 12)->unique();
+            // SafeKid Premium: premium_until = berlaku sampai (gabungan langganan Google Play dan
+            // pemberian admin). admin_premium_until = pemberian gratis dari admin.
+            $table->timestamp('premium_until')->nullable()->index();
+            $table->timestamp('admin_premium_until')->nullable();
+            $table->string('admin_premium_note', 160)->nullable();
             $table->timestamps();
         });
 

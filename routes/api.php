@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Agent\PairController;
 use App\Http\Controllers\Api\Agent\TimeRequestController as AgentTimeRequestController;
 use App\Http\Controllers\Api\Agent\UsageController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\ChildController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\FamilyController;
@@ -24,11 +25,19 @@ Route::prefix('v1')->group(function () {
         Route::post('agent/pair', [PairController::class, 'pair']);
     });
 
+    // Notifikasi langganan dari Google Play (Pub/Sub push, dilindungi token di URL).
+    Route::post('billing/rtdn', [BillingController::class, 'rtdn'])->middleware('throttle:120,1');
+
     // ---------- Aplikasi orang tua ----------
     Route::middleware(['auth:sanctum', 'parent'])->group(function () {
         Route::get('auth/me', [AuthController::class, 'me']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::post('auth/photo', [AuthController::class, 'updatePhoto']);
+        Route::post('auth/delete-account', [AuthController::class, 'deleteAccount'])->middleware('throttle:5,1');
+
+        // SafeKid Premium
+        Route::get('billing/status', [BillingController::class, 'status']);
+        Route::post('billing/verify', [BillingController::class, 'verify'])->middleware('throttle:20,1');
 
         Route::get('family', [FamilyController::class, 'show']);
         Route::patch('family', [FamilyController::class, 'update']);

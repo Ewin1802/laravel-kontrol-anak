@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use Illuminate\Support\Facades\DB;
 use App\Actions\Fortify\CreateNewUser;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
@@ -68,6 +69,64 @@ class AuthController extends Controller
         return response()->json(['message' => 'Berhasil keluar.']);
     }
 
+    /**
+     * Hapus akun orang tua (wajib menurut kebijakan Google Play).
+     * - Anggota biasa: hanya akunnya yang dihapus.
+     * - Kepala keluarga dengan anggota lain: peran kepala keluarga pindah ke anggota terlama.
+     * - Satu-satunya orang tua: seluruh data keluarga (anak, HP anak, laporan) ikut dihapus.
+     * Langganan Google Play tidak berhenti otomatis; orang tua membatalkannya di Play Store.
+     */
+    public function deleteAccount(Request $request): JsonResponse
+    {
+        $request->validate(['password' => ['required', 'string']]);
+        $user = $request->user();
+        if (! Hash::check($request->input('password'), $user->password)) {
+            return response()->json([
+                'message' => 'Kata sandi salah.',
+                'errors' => ['password' => ['Kata sandi salah.']],
+            ], 422);
+        }
+
+        $familyDeleted = false;
+        $hadSubscription = false;
+
+        DB::transaction(function () use ($user, &$familyDeleted, &$hadSubscription) {
+            $family = $user->family;
+            if ($family) {
+                $others = $family->members()->where('id', '!=', $user->id)->orderBy('created_at')->get();
+                if ((int) $family->head_user_id === (int) $user->id) {
+                    if ($others->isNotEmpty()) {
+                        $family->update(['head_user_id' => $others->first()->id]);
+                    } else {
+                        $hadSubscription = $family->latestEntitledSubscription() !== null;
+                        foreach ($family->devices as $device) {
+                            $device->tokens()->delete();
+                        }
+                        foreach ($family->children as $child) {
+                            PhotoStorage::delete($child->photo_path);
+                        }
+                        $user->update(['family_id' => null]);
+                        $family->delete();
+                        $familyDeleted = true;
+                    }
+                }
+            }
+
+            $user->tokens()->delete();
+            PhotoStorage::delete($user->photo_path);
+            $user->delete();
+        });
+
+        $message = $familyDeleted
+            ? 'Akun dan seluruh data keluarga sudah dihapus.'
+            : 'Akun Anda sudah dihapus.';
+        if ($hadSubscription) {
+            $message .= ' Langganan Google Play tidak berhenti otomatis: batalkan di Play Store › Pembayaran & langganan.';
+        }
+
+        return response()->json(['message' => $message]);
+    }
+
     public function me(Request $request): JsonResponse
     {
         return response()->json(['user' => $this->userPayload($request->user()->load('family'))]);
@@ -102,6 +161,8 @@ class AuthController extends Controller
                 'id' => $user->family->id,
                 'name' => $user->family->name,
                 'invite_code' => $user->family->invite_code,
+                // SafeKid Premium (berlaku untuk semua orang tua di keluarga).
+                'premium' => $user->family->premiumPayload(),
             ] : null,
             // Untuk badge notifikasi di aplikasi kepala keluarga.
             'pending_devices_count' => $isHead

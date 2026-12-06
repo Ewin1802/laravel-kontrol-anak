@@ -8,9 +8,9 @@
         <p>Pendaftaran disetujui otomatis. Nonaktifkan akun bila ada penyalahgunaan.</p>
     </div>
     <form method="GET" class="toolbar" role="search">
-        <label for="q" class="muted" style="position:absolute;left:-9999px">Cari</label>
+        <label for="q" class="sr-only">Cari</label>
         <input class="input" id="q" type="search" name="q" value="{{ request('q') }}" placeholder="Nama, email, atau no. HP">
-        <label for="status" style="position:absolute;left:-9999px">Status</label>
+        <label for="status" class="sr-only">Status</label>
         <select class="input" id="status" name="status">
             <option value="">Semua status</option>
             <option value="active" @selected(request('status') === 'active')>Aktif</option>
@@ -22,7 +22,7 @@
 
 <section class="card">
     <div class="table-wrap">
-        <table>
+        <table class="responsive">
             <thead>
             <tr>
                 <th>Orang tua</th>
@@ -30,38 +30,41 @@
                 <th>Peran</th>
                 <th>Status</th>
                 <th>Terdaftar</th>
-                <th><span style="position:absolute;left:-9999px">Aksi</span></th>
+                <th><span class="sr-only">Aksi</span></th>
             </tr>
             </thead>
             <tbody>
             @forelse ($users as $u)
                 <tr>
-                    <td>
+                    <td class="primary">
                         <div class="who">
                             @include('admin._avatar', ['model' => $u])
-                            <div>
-                                <a href="{{ route('admin.users.show', $u) }}" style="color:var(--text);font-weight:600">{{ $u->name }}</a>
+                            <div style="min-width:0">
+                                <a href="{{ route('admin.users.show', $u) }}">{{ $u->name }}</a>
                                 <small>{{ $u->email }}{{ $u->phone ? ' · '.$u->phone : '' }}</small>
                             </div>
                         </div>
                     </td>
-                    <td>
+                    <td data-label="Keluarga">
                         @if ($u->family)
-                            <a href="{{ route('admin.families.show', $u->family) }}">{{ $u->family->name }}</a>
+                            <span>
+                                <a href="{{ route('admin.families.show', $u->family) }}">{{ $u->family->name }}</a>
+                                @if ($u->family->isPremium())<span class="pill premium" style="margin-left:6px">Premium</span>@endif
+                            </span>
                         @else
                             <span class="muted">—</span>
                         @endif
                     </td>
-                    <td>
+                    <td data-label="Peran">
                         @if ($u->family && (int) $u->family->head_user_id === (int) $u->id)
                             <span class="pill head">Kepala keluarga</span>
                         @else
                             <span class="pill neutral">Anggota</span>
                         @endif
                     </td>
-                    <td><span class="pill {{ $u->status }}">{{ $u->status === 'active' ? 'Aktif' : 'Nonaktif' }}</span></td>
-                    <td class="muted">{{ $u->created_at->format('d M Y') }}</td>
-                    <td style="text-align:right"><a class="btn sm" href="{{ route('admin.users.show', $u) }}">Detail</a></td>
+                    <td data-label="Status"><span class="pill {{ $u->status }}">{{ $u->status === 'active' ? 'Aktif' : 'Nonaktif' }}</span></td>
+                    <td data-label="Terdaftar" class="muted">{{ $u->created_at->format('d M Y') }}</td>
+                    <td class="actions"><a class="btn sm" href="{{ route('admin.users.show', $u) }}">Detail</a></td>
                 </tr>
             @empty
                 <tr><td colspan="6" class="empty">Tidak ada data.</td></tr>

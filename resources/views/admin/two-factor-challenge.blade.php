@@ -3,13 +3,16 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Verifikasi dua langkah · {{ config('app.name') }}</title>
+    <title>Verifikasi dua langkah · SafeKid</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
+    <meta name="theme-color" content="#062A20">
+    <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v=3">
 </head>
 <body>
 <div class="login-wrap">
     <div class="card login-card">
+        <div class="login-brand"><img class="emblem" src="{{ asset('images/emblem.png') }}" alt="SafeKid" style="width:72px;height:72px"></div>
         <div>
             <h1>Verifikasi dua langkah</h1>
             <p class="muted" style="margin:4px 0 0">Masukkan kode 6 digit dari aplikasi autentikator.</p>

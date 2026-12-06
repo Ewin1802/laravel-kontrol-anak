@@ -75,7 +75,9 @@ class Device extends Authenticatable
     public function isParentUseActive(): bool
     {
         return $this->parent_use_started_at !== null
-            && ($this->parent_use_until === null || $this->parent_use_until->isFuture());
+            && ($this->parent_use_until === null || $this->parent_use_until->isFuture())
+            // Fitur Premium: tanpa Premium aktif, HP kembali mengikuti aturan anak.
+            && (bool) $this->family?->isPremium();
     }
 
     public function getParentUseActiveAttribute(): bool

@@ -41,7 +41,8 @@ class DeviceStatusController extends Controller
                 'daily_limit_minutes' => $limitToday,
                 'base_limit_minutes' => $child->daily_limit_minutes,
                 // auto | free | locked (diatur orang tua)
-                'time_mode' => $child->time_mode ?? 'auto',
+                // Tanpa Premium selalu "auto".
+                'time_mode' => $child->effectiveTimeMode(),
                 'bonus_minutes' => $bonus,
                 // Jatah digabung: menit dari HP anak yang lain hari ini.
                 'others_minutes' => $child->totalUsageOn($date, $device->id),

@@ -20,6 +20,7 @@ class DashboardController extends Controller
             'parents_today' => (clone $parents)->whereDate('created_at', today())->count(),
             'suspended' => (clone $parents)->where('status', User::STATUS_SUSPENDED)->count(),
             'families' => Family::count(),
+            'premium' => Family::where('premium_until', '>', now())->count(),
             'children' => Child::count(),
             'devices_approved' => Device::where('status', Device::STATUS_APPROVED)->count(),
             'devices_pending' => Device::where('status', Device::STATUS_PENDING)->count(),

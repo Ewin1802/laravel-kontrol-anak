@@ -3,13 +3,16 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Konfirmasi kata sandi · {{ config('app.name') }}</title>
+    <title>Konfirmasi kata sandi · SafeKid</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
-    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
+    <meta name="theme-color" content="#062A20">
+    <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v=3">
 </head>
 <body>
 <div class="login-wrap">
     <form method="POST" action="{{ url('admin/user/confirm-password') }}" class="card login-card">
+        <div class="login-brand"><img class="emblem" src="{{ asset('images/emblem.png') }}" alt="SafeKid" style="width:72px;height:72px"></div>
         @csrf
         <div>
             <h1>Konfirmasi kata sandi</h1>

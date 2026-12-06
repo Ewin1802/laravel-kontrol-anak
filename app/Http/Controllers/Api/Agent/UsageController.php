@@ -68,7 +68,7 @@ class UsageController extends Controller
             'ok' => true,
             // Jatah efektif hari itu (batas + tambahan waktu yang disetujui).
             'daily_limit_minutes' => $device->child->effectiveLimitOn($data['date']),
-            'time_mode' => $device->child->time_mode ?? 'auto',
+            'time_mode' => $device->child->effectiveTimeMode(),
             // Jatah digabung: menit dari HP anak lain, ditambah pemakaian HP ini sendiri oleh agen.
             'others_minutes' => $device->child->totalUsageOn($data['date'], $device->id),
             'parent_use' => $device->parentUseForAgent(),

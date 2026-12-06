@@ -55,6 +55,15 @@ class ChildController extends Controller
         $this->ensureSameFamily($request, $child);
         $data = $this->validated($request, true);
 
+        // Kunci dan Bebas adalah fitur SafeKid Premium.
+        if (isset($data['time_mode']) && $data['time_mode'] !== Child::MODE_AUTO
+            && ! $request->user()->family?->isPremium()) {
+            return response()->json([
+                'message' => 'Mode Kunci dan Bebas adalah fitur SafeKid Premium. Berlangganan untuk memakainya.',
+                'code' => 'premium_required',
+            ], 402);
+        }
+
         if ($request->hasFile('photo')) {
             PhotoStorage::delete($child->photo_path);
             $data['photo_path'] = PhotoStorage::store($request->file('photo'), 'children');
@@ -122,6 +131,8 @@ class ChildController extends Controller
             $rows = $usages->where('child_id', $child->id)->whereIn('device_id', $activeIds);
 
             $limitToday = $child->effectiveLimitOn($date);
+            // Mode yang benar-benar berlaku (tanpa Premium selalu Otomatis).
+            $child->setAttribute('time_mode', $child->effectiveTimeMode());
             $child->setAttribute('usage_date', $date);
             $child->setAttribute('bonus_today_minutes', max(0, $limitToday - $child->daily_limit_minutes));
             $child->setAttribute('limit_today_minutes', $limitToday);

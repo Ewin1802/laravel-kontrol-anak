@@ -78,7 +78,8 @@
                     <button class="btn sm" type="submit">Buat kode cadangan baru</button>
                 </form>
                 <form method="POST" action="{{ route('two-factor.disable') }}" class="inline-form"
-                      onsubmit="return confirm('Matikan verifikasi dua langkah?')">
+                      data-confirm="Login admin tidak lagi meminta kode dari aplikasi autentikator. Akun jadi kurang aman."
+                      data-confirm-title="Matikan verifikasi dua langkah?" data-confirm-ok="Matikan" data-confirm-tone="danger">
                     @csrf
                     @method('DELETE')
                     <button class="btn sm danger" type="submit">Matikan</button>

@@ -40,6 +40,17 @@ class Child extends Model
         return $this->hasMany(Device::class);
     }
 
+    /** Mode yang benar-benar berlaku: tanpa Premium, selalu Otomatis. */
+    public function effectiveTimeMode(): string
+    {
+        $mode = $this->time_mode ?? self::MODE_AUTO;
+        if ($mode !== self::MODE_AUTO && ! $this->family?->isPremium()) {
+            return self::MODE_AUTO;
+        }
+
+        return $mode;
+    }
+
     public function timeRequests(): HasMany
     {
         return $this->hasMany(TimeRequest::class);

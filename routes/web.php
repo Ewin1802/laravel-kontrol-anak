@@ -18,6 +18,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
 
+// Halaman publik untuk Google Play (wajib): kebijakan privasi & penghapusan akun.
+Route::view('privasi', 'public.privacy')->name('privacy');
+Route::view('hapus-akun', 'public.delete-account')->name('delete-account');
+
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
 
@@ -31,6 +35,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     Route::get('families', [FamilyController::class, 'index'])->name('families.index');
     Route::get('families/{family}', [FamilyController::class, 'show'])->name('families.show');
+    Route::post('families/{family}/premium', [FamilyController::class, 'grantPremium'])->name('families.premium.grant');
+    Route::delete('families/{family}/premium', [FamilyController::class, 'revokePremium'])->name('families.premium.revoke');
 
     Route::get('devices', [DeviceController::class, 'index'])->name('devices.index');
     Route::post('devices/{device}/revoke', [DeviceController::class, 'revoke'])->name('devices.revoke');
